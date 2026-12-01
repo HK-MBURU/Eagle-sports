@@ -253,6 +253,46 @@
                                     @enderror
                                 </div>
 
+                                <!-- Author Photo -->
+                                <div class="mb-3">
+                                    <label class="form-label">Author Photo</label>
+                                    <div class="d-flex align-items-center gap-3 mb-2">
+                                        @if($story->author_image)
+                                            <img id="authorImgPreview" src="{{ url('/images/' . $story->author_image) }}"
+                                                alt="{{ $story->author_name }}"
+                                                style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid #dee2e6;flex-shrink:0;">
+                                            <div id="authorImgPlaceholder"
+                                                style="width:60px;height:60px;border-radius:50%;background:#e9ecef;display:none;align-items:center;justify-content:center;flex-shrink:0;">
+                                                <i class="fas fa-user" style="color:#adb5bd;font-size:1.5rem;"></i>
+                                            </div>
+                                        @else
+                                            <div id="authorImgPlaceholder"
+                                                style="width:60px;height:60px;border-radius:50%;background:#e9ecef;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                                                <i class="fas fa-user" style="color:#adb5bd;font-size:1.5rem;"></i>
+                                            </div>
+                                            <img id="authorImgPreview" src="" alt="Preview"
+                                                style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid #dee2e6;display:none;flex-shrink:0;">
+                                        @endif
+                                        <div>
+                                            <input type="file" class="form-control @error('author_image') is-invalid @enderror"
+                                                id="author_image_input" name="author_image" accept="image/*">
+                                            <div class="form-text">Upload a new photo, or leave blank to keep existing.</div>
+                                            @if($story->author_image)
+                                                <div class="form-check mt-1">
+                                                    <input class="form-check-input" type="checkbox" name="remove_author_image"
+                                                        value="1" id="removeAuthorImg">
+                                                    <label class="form-check-label text-danger small" for="removeAuthorImg">
+                                                        Remove current photo
+                                                    </label>
+                                                </div>
+                                            @endif
+                                            @error('author_image')
+                                                <div class="invalid-feedback">{{ $message }}</div>
+                                            @enderror
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <!-- Read Time -->
                                 <div class="mb-3">
                                     <label for="read_time" class="form-label">Read Time (min) *</label>
@@ -778,6 +818,21 @@
                     }, true);
                 });
             }());
+
+            // Author photo preview
+            document.getElementById('author_image_input').addEventListener('change', function () {
+                const file = this.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const preview = document.getElementById('authorImgPreview');
+                    const placeholder = document.getElementById('authorImgPlaceholder');
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+                    if (placeholder) placeholder.style.display = 'none';
+                };
+                reader.readAsDataURL(file);
+            });
         </script>
     @endpush
 @endsection

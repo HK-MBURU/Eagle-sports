@@ -69,7 +69,8 @@
             <div class="pg-card {{ $photo->status === 'draft' ? 'pg-card-draft' : '' }}">
                 <div class="pg-card-img-wrap">
                     <img src="{{ $photo->display_url }}" alt="{{ $photo->alt_text ?? $photo->title }}"
-                         loading="lazy" onerror="this.style.display='none'">
+                         loading="lazy" onerror="this.style.display='none'"
+                         onclick="openLightbox({{ $loop->index }})" style="cursor:zoom-in">
                     @if($photo->is_featured)
                         <span class="pg-badge-featured"><i class="bi bi-star-fill"></i></span>
                     @endif
@@ -77,6 +78,9 @@
                         <span class="pg-badge-draft">Draft</span>
                     @endif
                     <div class="pg-card-overlay">
+                        <button class="pg-ov-btn" title="View full size" onclick="openLightbox({{ $loop->index }})">
+                            <i class="bi bi-arrows-fullscreen"></i>
+                        </button>
                         <a href="{{ route('admin.photos.edit', $photo) }}" class="pg-ov-btn" title="Edit">
                             <i class="bi bi-pencil"></i>
                         </a>
@@ -109,12 +113,68 @@
             @endforeach
         </div>
 
-        {{-- Pagination --}}
-        <div class="pg-pagination">
-            {{ $photos->links() }}
+        {{-- Infinite scroll sentinel --}}
+        <div id="scrollSentinel" style="height:1px;margin-top:16px"></div>
+        <div id="loadingSpinner" style="display:none;text-align:center;padding:28px 0">
+            <span class="spinner-border spinner-border-sm text-secondary me-2"></span>
+            <span style="font-size:13px;color:#667085">Loading more photos…</span>
         </div>
     @endif
 
+</div>
+
+{{-- ── Lightbox ── --}}
+<div id="photoLightbox" onclick="closeLightbox(event)" style="
+    display:none;position:fixed;inset:0;z-index:9999;
+    background:rgba(5,12,25,.92);
+    align-items:center;justify-content:center;flex-direction:column;">
+
+    {{-- Close --}}
+    <button onclick="lbClose()" style="
+        position:absolute;top:16px;right:20px;
+        background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.2);
+        color:#fff;width:40px;height:40px;border-radius:50%;
+        font-size:1.3rem;cursor:pointer;display:grid;place-items:center;
+        transition:background .15s;z-index:10001">
+        <i class="bi bi-x-lg"></i>
+    </button>
+
+    {{-- Prev --}}
+    <button id="lbPrev" onclick="lbNav(-1)" style="
+        position:absolute;left:14px;top:50%;transform:translateY(-50%);
+        background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.2);
+        color:#fff;width:48px;height:48px;border-radius:50%;
+        font-size:1.5rem;cursor:pointer;display:grid;place-items:center;
+        transition:background .15s;z-index:10001">
+        <i class="bi bi-chevron-left"></i>
+    </button>
+
+    {{-- Next --}}
+    <button id="lbNext" onclick="lbNav(1)" style="
+        position:absolute;right:14px;top:50%;transform:translateY(-50%);
+        background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.2);
+        color:#fff;width:48px;height:48px;border-radius:50%;
+        font-size:1.5rem;cursor:pointer;display:grid;place-items:center;
+        transition:background .15s;z-index:10001">
+        <i class="bi bi-chevron-right"></i>
+    </button>
+
+    {{-- Image --}}
+    <div style="max-width:92vw;max-height:82vh;position:relative;display:flex;align-items:center;justify-content:center">
+        <img id="lbImg" src="" alt=""
+             style="max-width:92vw;max-height:82vh;object-fit:contain;border-radius:6px;
+                    box-shadow:0 20px 60px rgba(0,0,0,.7);display:block">
+        <div id="lbSpinner" style="display:none;position:absolute;inset:0;
+             display:grid;place-items:center;background:rgba(5,12,25,.5);border-radius:6px">
+            <span class="spinner-border text-light"></span>
+        </div>
+    </div>
+
+    {{-- Caption --}}
+    <div style="margin-top:16px;text-align:center;padding:0 60px;pointer-events:none">
+        <p id="lbTitle" style="color:#fff;font-size:14px;font-weight:600;margin:0 0 4px"></p>
+        <p id="lbCounter" style="color:rgba(255,255,255,.45);font-size:12px;margin:0"></p>
+    </div>
 </div>
 
 <style>
@@ -159,5 +219,117 @@
 .pg-card-cat { display:inline-block; font-size:10px; background:#e8edf5; color:#5a6a7e; border-radius:4px; padding:2px 7px; font-weight:600; margin-right:4px; }
 .pg-card-source { display:inline-flex; align-items:center; gap:3px; font-size:10px; color:#9aa5b4; }
 .pg-pagination { margin-top:28px; display:flex; justify-content:center; }
+
+/* Lightbox hover states */
+#lbPrev:hover, #lbNext:hover { background:rgba(255,255,255,.22) !important; }
+#photoLightbox button:hover { background:rgba(255,255,255,.22) !important; }
 </style>
+
+@push('scripts')
+<script>
+(function () {
+// ── Lightbox ───────────────────────────────────────────────────────────────
+let lbPhotos = @json($photos->map(fn($p) => ['url' => $p->display_url, 'title' => $p->title]));
+let lbIndex  = 0;
+
+window.openLightbox = function (idx) {
+    lbIndex = idx;
+    renderLb();
+    document.getElementById('photoLightbox').style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+};
+
+function renderLb() {
+    const p = lbPhotos[lbIndex];
+    const img = document.getElementById('lbImg');
+    img.style.opacity = '0';
+    img.onload  = () => { img.style.opacity = '1'; img.style.transition = 'opacity .18s'; };
+    img.onerror = () => { img.style.opacity = '1'; };
+    img.src = p.url;
+    img.alt = p.title || '';
+    document.getElementById('lbTitle').textContent   = p.title || '';
+    document.getElementById('lbCounter').textContent = `${lbIndex + 1} / ${lbPhotos.length}`;
+    document.getElementById('lbPrev').style.visibility = lbIndex === 0                   ? 'hidden' : 'visible';
+    document.getElementById('lbNext').style.visibility = lbIndex === lbPhotos.length - 1 ? 'hidden' : 'visible';
+}
+
+window.lbNav = function (dir) {
+    lbIndex = Math.max(0, Math.min(lbPhotos.length - 1, lbIndex + dir));
+    renderLb();
+};
+
+window.lbClose = function () {
+    document.getElementById('photoLightbox').style.display = 'none';
+    document.body.style.overflow = '';
+};
+
+window.closeLightbox = function (e) {
+    if (e.target === document.getElementById('photoLightbox')) lbClose();
+};
+
+document.addEventListener('keydown', e => {
+    if (document.getElementById('photoLightbox').style.display !== 'flex') return;
+    if (e.key === 'Escape')     lbClose();
+    if (e.key === 'ArrowLeft')  lbNav(-1);
+    if (e.key === 'ArrowRight') lbNav(1);
+});
+
+// ── Infinite scroll ────────────────────────────────────────────────────────
+const grid     = document.querySelector('.pg-grid');
+const sentinel = document.getElementById('scrollSentinel');
+const spinner  = document.getElementById('loadingSpinner');
+
+if (!grid || !sentinel) return;
+
+let nextPage = {{ $photos->currentPage() + 1 }};
+const lastPage = {{ $photos->lastPage() }};
+let loading = false;
+
+// Re-bind lightbox onclick by card position (called after new cards inserted)
+function reindex() {
+    grid.querySelectorAll('.pg-card').forEach((card, idx) => {
+        const img = card.querySelector('.pg-card-img-wrap img');
+        if (img) img.onclick = () => openLightbox(idx);
+        const viewBtn = card.querySelector('.pg-card-overlay button:first-child');
+        if (viewBtn) viewBtn.onclick = () => openLightbox(idx);
+    });
+}
+reindex(); // bind initial cards (server-rendered onclick already works, this is harmless)
+
+const observer = new IntersectionObserver(entries => {
+    if (!entries[0].isIntersecting || loading || nextPage > lastPage) return;
+    loading = true;
+    spinner.style.display = '';
+
+    const url = new URL(window.location.href);
+    url.searchParams.set('page', nextPage);
+
+    fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(r => r.text())
+        .then(html => {
+            const doc  = new DOMParser().parseFromString(html, 'text/html');
+            const cards = [...doc.querySelectorAll('.pg-card')];
+
+            // Extract photo data from fetched cards' images
+            const newPhotos = [...doc.querySelectorAll('.pg-card-img-wrap img')].map(img => ({
+                url:   img.getAttribute('src'),
+                title: img.getAttribute('alt') || ''
+            }));
+
+            cards.forEach(c => grid.insertBefore(c, sentinel));
+            lbPhotos = lbPhotos.concat(newPhotos);
+            reindex();
+
+            nextPage++;
+            loading = false;
+            spinner.style.display = 'none';
+            if (nextPage > lastPage) observer.disconnect();
+        })
+        .catch(() => { loading = false; spinner.style.display = 'none'; });
+}, { rootMargin: '300px' });
+
+observer.observe(sentinel);
+})();
+</script>
+@endpush
 @endsection

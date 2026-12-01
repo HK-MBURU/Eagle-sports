@@ -1132,3 +1132,39 @@ export const resultEntriesAPI = {
     }, true);
   },
 };
+
+export const profileAPI = {
+  getMe: async () => {
+    const response = await fetch(`${API_BASE_URL}/auth/me`, {
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) throw new Error('Failed to fetch profile');
+    return response.json();
+  },
+
+  uploadAvatar: async (formData: FormData) => {
+    const token = getAuthToken();
+    const response = await fetch(`${API_BASE_URL}/auth/profile`, {
+      method: 'POST',
+      headers: {
+        'Accept': 'application/json',
+        ...(token && { 'Authorization': `Bearer ${token}` }),
+      },
+      body: formData,
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.message || 'Upload failed');
+    }
+    return response.json();
+  },
+
+  removeAvatar: async () => {
+    const response = await fetch(`${API_BASE_URL}/auth/profile/avatar`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
+    });
+    if (!response.ok) throw new Error('Failed to remove photo');
+    return response.json();
+  },
+};

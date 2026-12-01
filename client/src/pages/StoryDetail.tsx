@@ -6,7 +6,6 @@ import Navigation from "@/components/Navigation";
 import CommentSection from "@/components/CommentSection";
 import {
   Clock,
-  User,
   Calendar,
   ArrowLeft,
   Share2,
@@ -27,6 +26,32 @@ import { storiesAPI } from "@/services/api";
 import { commentsAPI } from "@/services/comments";
 import type { Story, ShareData } from "@/types/story";
 import { useToast } from "@/hooks/use-toast";
+
+const initials = (name: string) =>
+  name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+
+const AuthorAvatar = ({ story, size = 36, dark = false }: { story: { author_name: string; author_image_url?: string | null }; size?: number; dark?: boolean }) => {
+  const [failed, setFailed] = useState(false);
+  const hasImg = !!story.author_image_url && !failed;
+  return hasImg ? (
+    <img
+      src={story.author_image_url!}
+      alt={story.author_name}
+      onError={() => setFailed(true)}
+      style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+    />
+  ) : (
+    <div style={{
+      width: size, height: size, borderRadius: '50%', flexShrink: 0,
+      background: dark ? 'rgba(255,255,255,0.2)' : '#1a2d5a',
+      color: dark ? '#fff' : '#fff',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      fontSize: size * 0.36, fontWeight: 700, letterSpacing: '0.02em',
+    }}>
+      {initials(story.author_name)}
+    </div>
+  );
+};
 
 const StoryDetail = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -264,7 +289,10 @@ const StoryDetail = () => {
               <Badge className="mb-4 bg-[#D43028] text-white border-[#D43028]">{story.category}</Badge>
               <h1 className="es-article-title text-white mb-4">{story.title}</h1>
               <div className="es-article-byline flex flex-wrap items-center gap-4 mt-3">
-                <div className="flex items-center gap-2"><User className="w-4 h-4" /><span className="font-medium">{story.author_name}</span></div>
+                <div className="flex items-center gap-2">
+                  <AuthorAvatar story={story} size={32} dark={true} />
+                  <span className="font-medium">{story.author_name}</span>
+                </div>
                 <div className="flex items-center gap-2"><Calendar className="w-4 h-4" /><span>{story.formatted_date}</span></div>
                 <div className="flex items-center gap-2"><Clock className="w-4 h-4" /><span>{story.read_time} min read</span></div>
               </div>
@@ -284,7 +312,10 @@ const StoryDetail = () => {
             <Badge className="mb-3 bg-[#D43028] text-white border-[#D43028]">{story.category}</Badge>
             <h1 className="es-article-title mb-4" style={{ color: '#18181b' }}>{story.title}</h1>
             <div className="es-article-byline-light flex flex-wrap items-center gap-3 mt-3">
-              <div className="flex items-center gap-1.5"><User className="w-3.5 h-3.5 sm:w-4 sm:h-4" /><span className="font-medium">{story.author_name}</span></div>
+              <div className="flex items-center gap-1.5">
+                <AuthorAvatar story={story} size={28} dark={false} />
+                <span className="font-medium">{story.author_name}</span>
+              </div>
               <div className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4" /><span>{story.formatted_date}</span></div>
               <div className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" /><span>{story.read_time} min read</span></div>
             </div>
@@ -358,6 +389,18 @@ const StoryDetail = () => {
             <div className="mt-12 pt-8 border-t">
               <h3 className="text-sm font-semibold text-muted-foreground mb-3">CATEGORY</h3>
               <Badge className="bg-primary/10 text-primary border-primary/20">{story.category}</Badge>
+            </div>
+
+            {/* Author Card */}
+            <div className="mt-10 pt-8 border-t">
+              <div className="flex items-center gap-4 p-5 rounded-xl bg-gray-50 border border-gray-100">
+                <AuthorAvatar story={story} size={64} dark={false} />
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-0.5">Written by</p>
+                  <p className="font-bold text-gray-900 text-lg leading-tight">{story.author_name}</p>
+                  <Badge variant="outline" className="mt-1 text-xs">{story.category}</Badge>
+                </div>
+              </div>
             </div>
 
             <CommentSection

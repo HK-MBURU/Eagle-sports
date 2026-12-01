@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\NotificationController;
+use App\Http\Controllers\Admin\ProfileController as AdminProfileController;
 use App\Http\Controllers\Admin\AthleteController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\PartnerController;
@@ -50,9 +51,9 @@ Route::get('/admin', function () {
 Route::get('/admin/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'verified'])->name('admin.dashboard');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/admin/profile', [ProfileController::class, 'edit'])->name('admin.profile.edit');
-    Route::patch('/admin/profile', [ProfileController::class, 'update'])->name('admin.profile.update');
-    Route::delete('/admin/profile', [ProfileController::class, 'destroy'])->name('admin.profile.destroy');
+    Route::get('/admin/profile',         [AdminProfileController::class, 'edit'])->name('admin.profile.edit');
+    Route::post('/admin/profile',        [AdminProfileController::class, 'update'])->name('admin.profile.update');
+    Route::delete('/admin/profile/avatar',[AdminProfileController::class, 'removeAvatar'])->name('admin.profile.remove-avatar');
 });
 
 Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {

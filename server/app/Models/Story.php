@@ -20,6 +20,7 @@ class Story extends Model
         'category',
         'is_featured',
         'author_name',
+        'author_image',
         'read_time',
         'published_date',
         'status',
@@ -126,6 +127,11 @@ class Story extends Model
     public function getFormattedDateAttribute()
     {
         return $this->published_date->format('F d, Y');
+    }
+
+    public function getAuthorImageUrlAttribute(): ?string
+    {
+        return $this->author_image ? url('/images/' . $this->author_image) : null;
     }
 
     public function getImageUrlAttribute()

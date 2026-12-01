@@ -1,0 +1,11 @@
+.env
+.env.production
+.env.local
+.claude/
+*.sql
+*.tar.gz
+*.html
+logo.jpeg
+*.png
+videos.sql
+women_running.sql

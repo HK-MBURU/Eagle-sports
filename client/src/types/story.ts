@@ -12,6 +12,7 @@ export interface Story {
   category: string;
   is_featured: boolean;
   author_name: string;
+  author_image_url?: string | null;
   read_time: number;
   published_date: string;
   formatted_date: string;

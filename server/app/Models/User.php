@@ -22,8 +22,11 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
-        'role', // Add role to fillable
+        'role',
+        'avatar',
     ];
+
+    protected $appends = ['avatar_url'];
 
     /**
      * The attributes that should be hidden for serialization.
@@ -46,6 +49,11 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        return $this->avatar ? url('/images/' . $this->avatar) : null;
     }
 
     // Optional: Add helper methods for roles

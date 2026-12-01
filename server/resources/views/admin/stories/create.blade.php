@@ -224,11 +224,65 @@
                                 <div class="mb-3">
                                     <label for="author_name" class="form-label">Author Name *</label>
                                     <input type="text" class="form-control @error('author_name') is-invalid @enderror"
-                                        id="author_name" name="author_name" value="{{ old('author_name') }}"
+                                        id="author_name" name="author_name"
+                                        value="{{ old('author_name', Auth::user()->name) }}"
                                         placeholder="Author name" required>
                                     @error('author_name')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
+                                </div>
+
+                                <!-- Author Photo -->
+                                <div class="mb-3">
+                                    <label class="form-label">Author Photo</label>
+                                    {{-- hidden: carries the logged-in user's avatar path so the story can use it
+                                         without re-uploading. Cleared by JS when a new file is chosen. --}}
+                                    <input type="hidden" id="author_image_path" name="author_image_path"
+                                           value="{{ Auth::user()->avatar ?? '' }}">
+
+                                    <div class="d-flex align-items-start gap-3 mb-2">
+                                        {{-- Avatar preview circle --}}
+                                        <div style="flex-shrink:0;position:relative;">
+                                            @if(Auth::user()->avatar)
+                                                <img id="authorImgPreview"
+                                                     src="{{ url('/images/' . Auth::user()->avatar) }}"
+                                                     alt="Author photo"
+                                                     style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2.5px solid #10284a;">
+                                                <div id="authorImgPlaceholder" style="display:none;width:64px;height:64px;border-radius:50%;background:#e9ecef;align-items:center;justify-content:center;flex-shrink:0;">
+                                                    <i class="bi bi-person" style="color:#adb5bd;font-size:1.5rem;"></i>
+                                                </div>
+                                            @else
+                                                <div id="authorImgPlaceholder"
+                                                     style="width:64px;height:64px;border-radius:50%;background:#e9ecef;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                                                    <i class="bi bi-person" style="color:#adb5bd;font-size:1.5rem;"></i>
+                                                </div>
+                                                <img id="authorImgPreview" src="" alt="Preview"
+                                                     style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2.5px solid #10284a;display:none;">
+                                            @endif
+                                        </div>
+
+                                        <div class="flex-grow-1">
+                                            @if(Auth::user()->avatar)
+                                                <div class="mb-2" id="usingProfileBadge">
+                                                    <span class="badge" style="background:#e8f4fd;color:#2563eb;font-weight:600;font-size:.72rem;padding:4px 10px;border-radius:999px">
+                                                        <i class="bi bi-check-circle me-1"></i>Using your profile photo
+                                                    </span>
+                                                </div>
+                                            @else
+                                                <div class="mb-2" id="usingProfileBadge" style="display:none">
+                                                    <span class="badge" style="background:#e8f4fd;color:#2563eb;font-weight:600;font-size:.72rem;padding:4px 10px;border-radius:999px">
+                                                        <i class="bi bi-check-circle me-1"></i>Using your profile photo
+                                                    </span>
+                                                </div>
+                                            @endif
+                                            <input type="file" class="form-control form-control-sm @error('author_image') is-invalid @enderror"
+                                                id="author_image_input" name="author_image" accept="image/*">
+                                            <div class="form-text mt-1">Upload a different photo, or leave as-is to use the one above. JPEG/PNG/WebP, max 2 MB.</div>
+                                            @error('author_image')
+                                                <div class="invalid-feedback">{{ $message }}</div>
+                                            @enderror
+                                        </div>
+                                    </div>
                                 </div>
 
                                 <!-- Read Time -->
@@ -1459,6 +1513,26 @@
                         e.preventDefault();
                     }
                 });
+            });
+
+            // Author photo preview — clears the "use profile" path when a new file is chosen
+            document.getElementById('author_image_input').addEventListener('change', function () {
+                const file = this.files[0];
+                if (!file) return;
+                // Clear the profile-photo path; the uploaded file takes precedence
+                document.getElementById('author_image_path').value = '';
+                const badge = document.getElementById('usingProfileBadge');
+                if (badge) badge.style.display = 'none';
+
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const preview = document.getElementById('authorImgPreview');
+                    const placeholder = document.getElementById('authorImgPlaceholder');
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+                    if (placeholder) placeholder.style.display = 'none';
+                };
+                reader.readAsDataURL(file);
             });
         </script>
     @endpush

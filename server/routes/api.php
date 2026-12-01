@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\PhotoApiController;
 use App\Http\Controllers\Api\VideoApiController;
 use App\Http\Controllers\Api\WomenRunningApiController;
 use App\Http\Controllers\Api\ResultEntryApiController;
+use App\Http\Controllers\Api\ProfileApiController;
 use App\Http\Controllers\EnvironmentInitiativeController;
 use App\Models\Story;
 
@@ -48,9 +49,11 @@ Route::post('/auth/login', function (Request $request) {
         'success' => true,
         'token' => $token,
         'user' => [
-            'id' => $user->id,
-            'name' => $user->name,
-            'email' => $user->email,
+            'id'         => $user->id,
+            'name'       => $user->name,
+            'email'      => $user->email,
+            'role'       => $user->role ?? 'user',
+            'avatar_url' => $user->avatar_url,
         ]
     ]);
 });
@@ -64,6 +67,12 @@ Route::post('/auth/logout', function (Request $request) {
         'message' => 'Logged out successfully'
     ]);
 })->middleware('auth:sanctum');
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/auth/me', [ProfileApiController::class, 'me']);
+    Route::post('/auth/profile', [ProfileApiController::class, 'update']);
+    Route::delete('/auth/profile/avatar', [ProfileApiController::class, 'removeAvatar']);
+});
 
 // Public Stories API Routes
 Route::prefix('stories')->group(function () {

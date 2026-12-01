@@ -63,6 +63,7 @@ import Mentorship from "./pages/Mentorship";
 import HallOfFame from "./pages/HallOfFame";
 import TermsOfService from "./pages/TermsOfService";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
+import Profile from "./pages/Profile";
 
 const queryClient = new QueryClient();
 
@@ -161,6 +162,13 @@ const App = () => {
                   <Route path="/media/videos" element={<Videos />} />
                   <Route path="/media/photos" element={<PhotoGallery />} />
                   <Route path="/media/interviews" element={<Interviews />} />
+
+                  {/* Profile */}
+                  <Route path="/profile" element={
+                    <ProtectedRoute>
+                      <Profile />
+                    </ProtectedRoute>
+                  } />
 
                   {/* Catch-all 404 route - MUST BE LAST */}
                   <Route path="*" element={<NotFound />} />

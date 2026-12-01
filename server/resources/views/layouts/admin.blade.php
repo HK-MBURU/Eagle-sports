@@ -201,21 +201,68 @@
         }
         .site-link:hover { color: var(--es-red); }
 
+        /* ── User chip + dropdown ── */
+        .user-chip-wrap { position: relative; }
+
         .user-chip {
             display: flex; align-items: center; gap: 9px;
+            cursor: pointer; padding: 4px 8px 4px 4px;
+            border-radius: 999px;
+            border: 1.5px solid transparent;
+            transition: border-color .15s, background .15s;
+            user-select: none;
         }
+        .user-chip:hover { border-color: var(--es-line); background: #f8fafc; }
 
         .user-avatar {
             width: 34px; height: 34px; border-radius: 50%;
             background: var(--es-navy);
             display: flex; align-items: center; justify-content: center;
             color: #fff; font-weight: 800; font-size: .85rem;
-            flex-shrink: 0;
+            flex-shrink: 0; overflow: hidden;
         }
+        .user-avatar img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
 
         .user-name {
             font-size: .83rem; font-weight: 700; color: var(--es-navy);
         }
+
+        .user-chip-caret {
+            font-size: .65rem; color: var(--es-muted);
+            transition: transform .2s;
+        }
+        .user-chip-wrap.open .user-chip-caret { transform: rotate(180deg); }
+
+        .user-dropdown {
+            display: none; position: absolute; top: calc(100% + 8px); right: 0;
+            width: 220px; background: #fff;
+            border: 1px solid var(--es-line); border-radius: 12px;
+            box-shadow: 0 8px 28px rgba(0,0,0,.12);
+            z-index: 2000; overflow: hidden;
+        }
+        .user-chip-wrap.open .user-dropdown { display: block; }
+
+        .user-dropdown-hdr {
+            padding: 13px 15px 11px; border-bottom: 1px solid var(--es-line);
+        }
+        .user-dropdown-hdr .ud-name { font-size: .85rem; font-weight: 800; color: var(--es-navy); }
+        .user-dropdown-hdr .ud-role {
+            display:inline-block; margin-top:3px;
+            font-size:.68rem; font-weight:700; padding:2px 8px; border-radius:999px;
+        }
+
+        .user-dropdown a, .user-dropdown button.ud-btn {
+            display: flex; align-items: center; gap: 9px;
+            padding: 10px 15px; font-size: .82rem; font-weight: 600;
+            color: var(--es-navy); text-decoration: none;
+            transition: background .12s;
+            width: 100%; background: none; border: none; cursor: pointer; text-align: left;
+        }
+        .user-dropdown a:hover, .user-dropdown button.ud-btn:hover { background: #f4f6f9; }
+        .user-dropdown a i, .user-dropdown button.ud-btn i { font-size:.95rem; color: var(--es-muted); width:16px; }
+
+        .ud-logout { color: var(--es-red) !important; border-top: 1px solid var(--es-line); }
+        .ud-logout i { color: var(--es-red) !important; }
 
         /* ── Content area ── */
         .content-area { padding: 28px; flex: 1; }
@@ -529,11 +576,44 @@
                 </div>
             </div>
 
-            <div class="user-chip">
-                <div class="user-avatar">
-                    {{ strtoupper(substr(Auth::user()->name ?? 'A', 0, 1)) }}
+            <div class="user-chip-wrap" id="userChipWrap">
+                <div class="user-chip" id="userChip">
+                    <div class="user-avatar">
+                        @if(Auth::user()->avatar)
+                            <img src="{{ url('/images/' . Auth::user()->avatar) }}"
+                                 alt="{{ Auth::user()->name }}"
+                                 onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                            <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-weight:800;font-size:.85rem">
+                                {{ strtoupper(substr(Auth::user()->name ?? 'A', 0, 1)) }}
+                            </span>
+                        @else
+                            {{ strtoupper(substr(Auth::user()->name ?? 'A', 0, 1)) }}
+                        @endif
+                    </div>
+                    <span class="user-name">{{ Auth::user()->name ?? 'Admin' }}</span>
+                    <i class="bi bi-chevron-down user-chip-caret"></i>
                 </div>
-                <span class="user-name">{{ Auth::user()->name ?? 'Admin' }}</span>
+
+                <div class="user-dropdown" id="userDropdown">
+                    <div class="user-dropdown-hdr">
+                        <div class="ud-name">{{ Auth::user()->name ?? 'Admin' }}</div>
+                        @php $role = Auth::user()->role ?? 'admin'; @endphp
+                        <span class="ud-role"
+                              style="background:{{ $role === 'admin' ? '#fce7e9' : ($role === 'editor' ? '#eff6ff' : '#f0fdf4') }};
+                                     color:{{ $role === 'admin' ? '#d62835' : ($role === 'editor' ? '#2563eb' : '#059669') }}">
+                            {{ ucfirst($role) }}
+                        </span>
+                    </div>
+                    <a href="{{ route('admin.profile.edit') }}">
+                        <i class="bi bi-person-circle"></i> Edit Profile
+                    </a>
+                    <form method="POST" action="{{ route('logout') }}" style="margin:0;padding:0">
+                        @csrf
+                        <button type="submit" class="ud-btn ud-logout">
+                            <i class="bi bi-box-arrow-right"></i> Logout
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
     </nav>
@@ -574,6 +654,21 @@
         sidebar.classList.remove('open');
         sidebarOverlay.classList.remove('open');
     });
+
+    // User chip dropdown
+    const userChipWrap = document.getElementById('userChipWrap');
+    const userChip     = document.getElementById('userChip');
+    if (userChip) {
+        userChip.addEventListener('click', (e) => {
+            e.stopPropagation();
+            userChipWrap.classList.toggle('open');
+        });
+        document.addEventListener('click', (e) => {
+            if (!userChipWrap.contains(e.target)) {
+                userChipWrap.classList.remove('open');
+            }
+        });
+    }
 
     setTimeout(() => {
         document.querySelectorAll('.alert').forEach(el => {

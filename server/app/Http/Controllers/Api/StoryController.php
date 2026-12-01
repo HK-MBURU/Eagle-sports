@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Story;
 use App\Models\StoryCategory;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -172,6 +173,7 @@ class StoryController extends Controller
                 'category' => $story->category,
                 'is_featured' => $story->is_featured,
                 'author_name' => $story->author_name,
+                'author_image_url' => $this->resolveAuthorImage($story),
                 'read_time' => $story->read_time,
                 'published_date' => $story->published_date->format('Y-m-d'),
                 'formatted_date' => $story->formatted_date,
@@ -770,6 +772,26 @@ class StoryController extends Controller
                 ]
             ]
         ]);
+    }
+
+    /**
+     * Resolve the best available author image for a story.
+     * Priority: story's own author_image → matched user's avatar → null.
+     */
+    private function resolveAuthorImage(Story $story): ?string
+    {
+        if ($story->author_image_url) {
+            return $story->author_image_url;
+        }
+
+        if ($story->author_name) {
+            $user = User::where('name', $story->author_name)->first();
+            if ($user?->avatar_url) {
+                return $user->avatar_url;
+            }
+        }
+
+        return null;
     }
 
     /**

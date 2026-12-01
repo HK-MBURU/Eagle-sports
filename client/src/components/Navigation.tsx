@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from "react";
-import { ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, Search, X, LogOut, User } from "lucide-react";
 import { navigationData, NavItem } from "@/data/navigationData";
 import SearchBar from "@/components/SearchBar";
 import { useSearchNavigation } from "@/hooks/useSearchNavigation";
 import { SearchResult } from "@/types/search";
+import { useAuth } from "@/contexts/AuthContext";
 
 /* ─── Brand colours (matching mockup exactly) ─── */
 const NAVY   = "#10284a";
@@ -15,12 +16,20 @@ const MUTED  = "#667085";
 
 /* ─────────────────────────────────────────────── */
 
+const userInitials = (name: string) =>
+  name.split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+
 const Navigation = () => {
   const [mobileOpen, setMobileOpen]           = useState(false);
   const [openDesktopDD, setOpenDesktopDD]     = useState<string | null>(null);
   const [openMobileItems, setOpenMobileItems] = useState<string[]>([]);
+  const [userMenuOpen, setUserMenuOpen]        = useState(false);
+  const [avatarFailed, setAvatarFailed]        = useState(false);
   const ddTimer = useRef<NodeJS.Timeout>();
+  const userMenuTimer = useRef<NodeJS.Timeout>();
+  const userMenuRef = useRef<HTMLDivElement>(null);
   const eagleLogo = "/images/es-logo.png";
+  const { user, isAuthenticated, logout } = useAuth();
 
   const { handleSearchResultClick } = useSearchNavigation();
   const handleSearchResult = (result: SearchResult) => {
@@ -37,6 +46,15 @@ const Navigation = () => {
     }
     return () => { document.body.style.overflow = ""; };
   }, [mobileOpen]);
+
+  /* user menu hover open / close */
+  const userMenuEnter = () => {
+    clearTimeout(userMenuTimer.current);
+    setUserMenuOpen(true);
+  };
+  const userMenuLeave = () => {
+    userMenuTimer.current = setTimeout(() => setUserMenuOpen(false), 140);
+  };
 
   /* desktop dropdown open / close with small hover delay */
   const ddEnter = (name: string) => {
@@ -120,13 +138,80 @@ const Navigation = () => {
               />
             ))}
 
-            {/* Search — right side */}
-            <div className="ml-auto pl-4 flex items-center">
+            {/* Search + user — right side */}
+            <div className="ml-auto pl-4 flex items-center gap-3">
               <SearchBar
                 onResultClick={handleSearchResult}
                 placeholder="Search…"
                 variant="desktop"
               />
+
+              {isAuthenticated && user ? (
+                <div ref={userMenuRef} style={{ position: 'relative' }} onMouseEnter={userMenuEnter} onMouseLeave={userMenuLeave}>
+                  <button
+                    title={user.name}
+                    style={{
+                      width: 34, height: 34, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.4)',
+                      cursor: 'pointer', overflow: 'hidden', background: 'rgba(255,255,255,0.15)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0,
+                    }}
+                  >
+                    {user.avatar_url && !avatarFailed ? (
+                      <img
+                        src={user.avatar_url}
+                        alt={user.name}
+                        onError={() => setAvatarFailed(true)}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }}
+                      />
+                    ) : (
+                      <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', letterSpacing: '0.03em' }}>
+                        {userInitials(user.name)}
+                      </span>
+                    )}
+                  </button>
+
+                  {userMenuOpen && (
+                    <div style={{
+                      position: 'absolute', right: 0, top: 'calc(100% + 8px)',
+                      background: '#fff', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,0.14)',
+                      minWidth: 180, zIndex: 200, overflow: 'hidden',
+                    }}>
+                      <div style={{ padding: '12px 16px', borderBottom: '1px solid #f1f5f9' }}>
+                        <p style={{ margin: 0, fontWeight: 700, fontSize: 14, color: '#18181b' }}>{user.name}</p>
+                        <p style={{ margin: 0, fontSize: 12, color: '#6b7280', marginTop: 1 }}>{user.email}</p>
+                      </div>
+                      <a
+                        href="/profile"
+                        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 16px', textDecoration: 'none', color: '#18181b', fontSize: 14 }}
+                        onClick={() => setUserMenuOpen(false)}
+                      >
+                        <User size={14} /> My Profile
+                      </a>
+                      <button
+                        onClick={() => { logout(); setUserMenuOpen(false); window.location.href = '/'; }}
+
+                        style={{
+                          display: 'flex', alignItems: 'center', gap: 8, width: '100%',
+                          padding: '10px 16px', background: 'none', border: 'none', cursor: 'pointer',
+                          fontSize: 14, color: '#D43028', borderTop: '1px solid #f1f5f9',
+                        }}
+                      >
+                        <LogOut size={14} /> Log Out
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <a
+                  href="/login"
+                  style={{
+                    padding: '7px 14px', background: RED, color: '#fff', borderRadius: 6,
+                    fontSize: 12, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap',
+                  }}
+                >
+                  LOGIN
+                </a>
+              )}
             </div>
           </nav>
 
@@ -198,6 +283,59 @@ const Navigation = () => {
                 close={() => setMobileOpen(false)}
               />
             ))}
+          </div>
+
+          {/* Auth section at bottom of mobile menu */}
+          <div style={{ borderTop: '1px solid #e5e7eb', margin: '0 16px', paddingTop: 16, paddingBottom: 24 }}>
+            {isAuthenticated && user ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                  <div style={{
+                    width: 40, height: 40, borderRadius: '50%', background: NAVY,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    fontSize: 14, fontWeight: 700, color: '#fff', flexShrink: 0, overflow: 'hidden',
+                  }}>
+                    {user.avatar_url && !avatarFailed ? (
+                      <img src={user.avatar_url} alt={user.name} onError={() => setAvatarFailed(true)}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : userInitials(user.name)}
+                  </div>
+                  <div>
+                    <p style={{ margin: 0, fontWeight: 700, fontSize: 15, color: '#18181b' }}>{user.name}</p>
+                    <p style={{ margin: 0, fontSize: 12, color: '#6b7280' }}>{user.email}</p>
+                  </div>
+                </div>
+                <a
+                  href="/profile"
+                  style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 0', textDecoration: 'none', color: '#18181b', fontSize: 14, fontWeight: 600 }}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <User size={16} /> My Profile
+                </a>
+                <button
+                  onClick={() => { logout(); setMobileOpen(false); window.location.href = '/'; }}
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 8,
+                    padding: '10px 0', background: 'none', border: 'none',
+                    cursor: 'pointer', fontSize: 14, fontWeight: 600, color: '#D43028',
+                  }}
+                >
+                  <LogOut size={16} /> Log Out
+                </button>
+              </>
+            ) : (
+              <a
+                href="/login"
+                style={{
+                  display: 'block', textAlign: 'center', padding: '11px',
+                  background: RED, color: '#fff', borderRadius: 8,
+                  fontWeight: 700, fontSize: 14, textDecoration: 'none',
+                }}
+                onClick={() => setMobileOpen(false)}
+              >
+                LOGIN
+              </a>
+            )}
           </div>
         </div>
       )}

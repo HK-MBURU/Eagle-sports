@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Story;
 use App\Models\StoryCategory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
@@ -78,7 +79,16 @@ class StoryController extends Controller
             'og_image_cropped'  => 'nullable|string',
             'youtube_url'       => 'nullable|url',
             'hashtags'          => 'nullable|string|max:500',
+            'author_image'      => 'nullable|image|mimes:jpeg,jpg,png,webp,gif|max:2048',
         ]);
+
+        // Author image: new upload takes precedence, then fall back to "use profile photo" path
+        if ($request->hasFile('author_image')) {
+            $validated['author_image'] = $this->storeAuthorImage($request->file('author_image'));
+        } elseif ($request->filled('author_image_path')) {
+            // Admin chose to use their profile avatar — store the path directly
+            $validated['author_image'] = $request->input('author_image_path');
+        }
 
         // Featured image: use AJAX pre-uploaded temp file, or process fresh upload
         if ($request->hasFile('image')) {
@@ -224,7 +234,24 @@ class StoryController extends Controller
 
             // Social media
             'hashtags' => 'nullable|string|max:500',
+
+            // Author image
+            'author_image'        => 'nullable|image|mimes:jpeg,jpg,png,webp,gif|max:2048',
+            'remove_author_image' => 'nullable|boolean',
         ]);
+
+        // Author image handling
+        if ($request->boolean('remove_author_image') && $story->author_image) {
+            $this->deleteAuthorImage($story->author_image);
+            $validated['author_image'] = null;
+        } elseif ($request->hasFile('author_image')) {
+            if ($story->author_image) {
+                $this->deleteAuthorImage($story->author_image);
+            }
+            $validated['author_image'] = $this->storeAuthorImage($request->file('author_image'));
+        } else {
+            $validated['author_image'] = $story->author_image;
+        }
 
         // Handle featured image upload with compression
         if ($request->hasFile('image')) {
@@ -437,11 +464,31 @@ class StoryController extends Controller
         if ($story->og_image) {
             $this->deleteImageWithVariants($story->og_image);
         }
+        if ($story->author_image) {
+            $this->deleteAuthorImage($story->author_image);
+        }
 
         $story->delete();
 
         return redirect()->route('admin.stories.index')
             ->with('success', 'Story deleted successfully!');
+    }
+
+    private function storeAuthorImage($file): string
+    {
+        $dir = public_path('images/authors');
+        File::ensureDirectoryExists($dir);
+        $filename = 'author_' . uniqid() . '.' . $file->getClientOriginalExtension();
+        $file->move($dir, $filename);
+        return 'authors/' . $filename;
+    }
+
+    private function deleteAuthorImage(string $path): void
+    {
+        $full = public_path('images/' . $path);
+        if (file_exists($full)) {
+            unlink($full);
+        }
     }
 
     private function buildCategoryTree(): \Illuminate\Support\Collection
