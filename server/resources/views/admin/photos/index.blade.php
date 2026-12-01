@@ -129,15 +129,23 @@
     background:rgba(5,12,25,.92);
     align-items:center;justify-content:center;flex-direction:column;">
 
-    {{-- Close --}}
-    <button onclick="lbClose()" style="
-        position:absolute;top:16px;right:20px;
-        background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.2);
-        color:#fff;width:40px;height:40px;border-radius:50%;
-        font-size:1.3rem;cursor:pointer;display:grid;place-items:center;
-        transition:background .15s;z-index:10001">
-        <i class="bi bi-x-lg"></i>
-    </button>
+    {{-- Top-right controls: Download + Close --}}
+    <div style="position:absolute;top:16px;right:20px;display:flex;gap:10px;z-index:10001">
+        <button id="lbDownload" title="Download image" style="
+            background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.2);
+            color:#fff;width:40px;height:40px;border-radius:50%;
+            font-size:1.1rem;cursor:pointer;display:grid;place-items:center;
+            transition:background .15s;">
+            <i class="bi bi-download"></i>
+        </button>
+        <button onclick="lbClose()" style="
+            background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.2);
+            color:#fff;width:40px;height:40px;border-radius:50%;
+            font-size:1.3rem;cursor:pointer;display:grid;place-items:center;
+            transition:background .15s;">
+            <i class="bi bi-x-lg"></i>
+        </button>
+    </div>
 
     {{-- Prev --}}
     <button id="lbPrev" onclick="lbNav(-1)" style="
@@ -163,9 +171,9 @@
     <div style="max-width:92vw;max-height:82vh;position:relative;display:flex;align-items:center;justify-content:center">
         <img id="lbImg" src="" alt=""
              style="max-width:92vw;max-height:82vh;object-fit:contain;border-radius:6px;
-                    box-shadow:0 20px 60px rgba(0,0,0,.7);display:block">
-        <div id="lbSpinner" style="display:none;position:absolute;inset:0;
-             display:grid;place-items:center;background:rgba(5,12,25,.5);border-radius:6px">
+                    box-shadow:0 20px 60px rgba(0,0,0,.7);display:block;opacity:0">
+        <div id="lbSpinner" style="position:absolute;inset:0;
+             display:none;place-items:center;background:rgba(5,12,25,.5);border-radius:6px">
             <span class="spinner-border text-light"></span>
         </div>
     </div>
@@ -223,6 +231,8 @@
 /* Lightbox hover states */
 #lbPrev:hover, #lbNext:hover { background:rgba(255,255,255,.22) !important; }
 #photoLightbox button:hover { background:rgba(255,255,255,.22) !important; }
+#lbDownload:hover { background:rgba(255,255,255,.25) !important; border-color:rgba(255,255,255,.5) !important; }
+#lbSpinner { display:none; }
 </style>
 
 @push('scripts')
@@ -231,26 +241,80 @@
 // ── Lightbox ───────────────────────────────────────────────────────────────
 let lbPhotos = @json($photos->map(fn($p) => ['url' => $p->display_url, 'title' => $p->title]));
 let lbIndex  = 0;
+const preloadCache = {};
+
+function preload(url) {
+    if (!url || preloadCache[url]) return;
+    const i = new Image();
+    i.src = url;
+    preloadCache[url] = i;
+}
 
 window.openLightbox = function (idx) {
     lbIndex = idx;
-    renderLb();
     document.getElementById('photoLightbox').style.display = 'flex';
     document.body.style.overflow = 'hidden';
+    renderLb();
 };
 
 function renderLb() {
-    const p = lbPhotos[lbIndex];
-    const img = document.getElementById('lbImg');
-    img.style.opacity = '0';
-    img.onload  = () => { img.style.opacity = '1'; img.style.transition = 'opacity .18s'; };
-    img.onerror = () => { img.style.opacity = '1'; };
-    img.src = p.url;
+    const p       = lbPhotos[lbIndex];
+    const img     = document.getElementById('lbImg');
+    const spinner = document.getElementById('lbSpinner');
+
+    // If the browser already has this URL decoded (grid thumbnail), show instantly
+    if (img.src === p.url && img.complete && img.naturalWidth > 0) {
+        img.style.opacity = '1';
+        spinner.style.display = 'none';
+    } else {
+        img.style.opacity = '0';
+        img.style.transition = '';
+        spinner.style.display = 'grid';
+
+        img.onload = () => {
+            img.style.transition = 'opacity .15s';
+            img.style.opacity    = '1';
+            spinner.style.display = 'none';
+        };
+        img.onerror = () => {
+            img.style.opacity    = '1';
+            spinner.style.display = 'none';
+        };
+
+        img.src = p.url;
+    }
+
     img.alt = p.title || '';
     document.getElementById('lbTitle').textContent   = p.title || '';
     document.getElementById('lbCounter').textContent = `${lbIndex + 1} / ${lbPhotos.length}`;
     document.getElementById('lbPrev').style.visibility = lbIndex === 0                   ? 'hidden' : 'visible';
     document.getElementById('lbNext').style.visibility = lbIndex === lbPhotos.length - 1 ? 'hidden' : 'visible';
+
+    // Wire download button for the current photo
+    const dlBtn = document.getElementById('lbDownload');
+    dlBtn.onclick = (e) => { e.stopPropagation(); downloadLbImage(p.url, p.title); };
+
+    // Preload neighbours so next/prev feels instant
+    if (lbPhotos[lbIndex + 1]) preload(lbPhotos[lbIndex + 1].url);
+    if (lbPhotos[lbIndex - 1]) preload(lbPhotos[lbIndex - 1].url);
+}
+
+function downloadLbImage(url, title) {
+    const filename = (title || 'photo').replace(/[^a-z0-9_\-\s]/gi, '_').trim() + '.jpg';
+    // Fetch as blob so browser triggers Save As instead of opening in a tab
+    fetch(url)
+        .then(r => r.blob())
+        .then(blob => {
+            const a = document.createElement('a');
+            a.href     = URL.createObjectURL(blob);
+            a.download = filename;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        })
+        .catch(() => {
+            // Fallback: open in new tab if fetch blocked (cross-origin)
+            window.open(url, '_blank');
+        });
 }
 
 window.lbNav = function (dir) {
