@@ -262,26 +262,27 @@ function renderLb() {
     const img     = document.getElementById('lbImg');
     const spinner = document.getElementById('lbSpinner');
 
-    // If the browser already has this URL decoded (grid thumbnail), show instantly
-    if (img.src === p.url && img.complete && img.naturalWidth > 0) {
-        img.style.opacity = '1';
+    img.style.opacity  = '0';
+    img.style.transition = '';
+    spinner.style.display = 'grid';
+
+    img.onload = () => {
+        img.style.transition  = 'opacity .15s';
+        img.style.opacity     = '1';
         spinner.style.display = 'none';
-    } else {
-        img.style.opacity = '0';
-        img.style.transition = '';
-        spinner.style.display = 'grid';
+    };
+    img.onerror = () => {
+        img.style.opacity     = '1';
+        spinner.style.display = 'none';
+    };
 
-        img.onload = () => {
-            img.style.transition = 'opacity .15s';
-            img.style.opacity    = '1';
-            spinner.style.display = 'none';
-        };
-        img.onerror = () => {
-            img.style.opacity    = '1';
-            spinner.style.display = 'none';
-        };
+    img.src = p.url;
 
-        img.src = p.url;
+    // Browser may have already completed loading (HTTP cache hit) —
+    // onload won't re-fire in that case, so check immediately after setting src
+    if (img.complete && img.naturalWidth > 0) {
+        img.style.opacity     = '1';
+        spinner.style.display = 'none';
     }
 
     img.alt = p.title || '';
