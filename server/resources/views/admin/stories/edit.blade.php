@@ -258,7 +258,7 @@
                                     <label class="form-label">Author Photo</label>
                                     <div class="d-flex align-items-center gap-3 mb-2">
                                         @if($story->author_image)
-                                            <img id="authorImgPreview" src="{{ url('/images/' . $story->author_image) }}"
+                                            <img id="authorImgPreview" src="{{ asset('storage/' . $story->author_image) }}"
                                                 alt="{{ $story->author_name }}"
                                                 style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid #dee2e6;flex-shrink:0;">
                                             <div id="authorImgPlaceholder"

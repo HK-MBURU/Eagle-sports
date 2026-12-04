@@ -245,7 +245,7 @@
                                         <div style="flex-shrink:0;position:relative;">
                                             @if(Auth::user()->avatar)
                                                 <img id="authorImgPreview"
-                                                     src="{{ url('/images/' . Auth::user()->avatar) }}"
+                                                     src="{{ Auth::user()->avatar_url }}"
                                                      alt="Author photo"
                                                      style="width:64px;height:64px;border-radius:50%;object-fit:cover;border:2.5px solid #10284a;">
                                                 <div id="authorImgPlaceholder" style="display:none;width:64px;height:64px;border-radius:50%;background:#e9ecef;align-items:center;justify-content:center;flex-shrink:0;">

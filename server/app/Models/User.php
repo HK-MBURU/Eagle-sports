@@ -53,7 +53,7 @@ class User extends Authenticatable
 
     public function getAvatarUrlAttribute(): ?string
     {
-        return $this->avatar ? url('/images/' . $this->avatar) : null;
+        return $this->avatar ? asset('storage/' . $this->avatar) : null;
     }
 
     // Optional: Add helper methods for roles

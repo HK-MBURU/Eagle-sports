@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 
 class ProfileApiController extends Controller
 {
@@ -31,18 +31,12 @@ class ProfileApiController extends Controller
 
         // Delete old avatar file if it exists
         if ($user->avatar) {
-            $old = public_path('images/' . $user->avatar);
-            if (file_exists($old)) {
-                unlink($old);
-            }
+            Storage::disk('public')->delete($user->avatar);
         }
-
-        $dir = public_path('images/avatars');
-        File::ensureDirectoryExists($dir);
 
         $file = $request->file('avatar');
         $filename = 'avatar_' . $user->id . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
-        $file->move($dir, $filename);
+        $file->storeAs('avatars', $filename, 'public');
 
         $user->avatar = 'avatars/' . $filename;
         $user->save();
@@ -60,10 +54,7 @@ class ProfileApiController extends Controller
         $user = $request->user();
 
         if ($user->avatar) {
-            $full = public_path('images/' . $user->avatar);
-            if (file_exists($full)) {
-                unlink($full);
-            }
+            Storage::disk('public')->delete($user->avatar);
             $user->avatar = null;
             $user->save();
         }

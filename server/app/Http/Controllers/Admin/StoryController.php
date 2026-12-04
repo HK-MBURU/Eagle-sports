@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Story;
 use App\Models\StoryCategory;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
@@ -476,19 +475,14 @@ class StoryController extends Controller
 
     private function storeAuthorImage($file): string
     {
-        $dir = public_path('images/authors');
-        File::ensureDirectoryExists($dir);
         $filename = 'author_' . uniqid() . '.' . $file->getClientOriginalExtension();
-        $file->move($dir, $filename);
+        $file->storeAs('authors', $filename, 'public');
         return 'authors/' . $filename;
     }
 
     private function deleteAuthorImage(string $path): void
     {
-        $full = public_path('images/' . $path);
-        if (file_exists($full)) {
-            unlink($full);
-        }
+        Storage::disk('public')->delete($path);
     }
 
     private function buildCategoryTree(): \Illuminate\Support\Collection
